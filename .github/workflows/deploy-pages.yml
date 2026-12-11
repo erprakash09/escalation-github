@@ -1,0 +1,51 @@
+name: Build data and deploy GitHub Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'input/**.xlsx'
+      - 'scripts/**'
+      - 'requirements.txt'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install converter
+        run: pip install -r requirements.txt
+      - name: Convert weekly Excel files to dashboard JSON
+        run: python scripts/build_data.py
+      - name: Prepare public site only
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp data/escalations.json _site/data/
+          touch _site/.nojekyll
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: '_site'
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
